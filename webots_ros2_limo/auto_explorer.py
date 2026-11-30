@@ -366,13 +366,14 @@ class SmoothCoverageExplorer(Node):
         twist = Twist()
 
         # ------------------------------------------------------------------
-        # 1. [자가 복구 1단계] 직선 후진 + 메카넘 횡이동으로 벽에서 분리
+        # 1. [자가 복구 1단계] 후진하며 벽면에서 이격 (Differential 모드)
         # ------------------------------------------------------------------
         if self.backup_steps > 0:
             self.backup_steps -= 1
-            twist.linear.x = -0.24
-            twist.linear.y = 0.14 if self.turn_dir > 0 else -0.14  # 넓은 쪽으로 살짝 밀어냄
-            twist.angular.z = 0.0
+            twist.linear.x = -0.18
+            twist.linear.y = 0.0
+            # 후진 시 탈출 반대 방향으로 살짝 틀어 차체 꼬리가 벽에서 멀어지게 함
+            twist.angular.z = -self.turn_dir * 0.25
             self.prev_angular_z = 0.0
             self.cmd_pub.publish(twist)
             return
