@@ -14,17 +14,20 @@ class SCD30SerialBridge(Node):
         self.declare_parameter('baud_rate', 115200)
         self.declare_parameter('poll_rate', 10.0)
         self.declare_parameter('co2_topic', '/gas/scd30/co2')
+        self.declare_parameter('log_readings', True)
 
         self.port = str(self.get_parameter('port').value)
         self.baud_rate = int(self.get_parameter('baud_rate').value)
         poll_rate = float(self.get_parameter('poll_rate').value)
         co2_topic = str(self.get_parameter('co2_topic').value)
+        self.log_readings = bool(self.get_parameter('log_readings').value)
 
         self.co2_pub = self.create_publisher(UInt16, co2_topic, 10)
 
         self.serial_port = None
         self.rx_buffer = bytearray()
         self.next_connect_attempt = 0.0
+        self.sample_count = 0
         self.timer = self.create_timer(1.0 / max(poll_rate, 1.0), self.poll_serial)
 
         self.get_logger().info(
@@ -76,7 +79,7 @@ class SCD30SerialBridge(Node):
 
     def publish_reading(self, line: str):
         if not line.isdigit():
-            self.get_logger().debug(f'Ignoring non-digit serial data: {line}')
+            self.get_logger().warning(f'SCD30 serial msg: {line}')
             return
 
         co2_val = int(line)
@@ -84,6 +87,11 @@ class SCD30SerialBridge(Node):
             msg = UInt16()
             msg.data = co2_val
             self.co2_pub.publish(msg)
+            self.sample_count += 1
+            if self.log_readings:
+                self.get_logger().info(f'[#{self.sample_count}] SCD30 CO2: {co2_val} ppm')
+        else:
+            self.get_logger().warning(f'Out-of-range SCD30 CO2 ignored: {co2_val}')
 
     def close_serial(self):
         if self.serial_port is not None:
@@ -106,7 +114,8 @@ def main(args=None):
         pass
     finally:
         node.destroy_node()
-        rclpy.shutdown()
+        if rclpy.ok():
+            rclpy.shutdown()
 
 
 if __name__ == '__main__':

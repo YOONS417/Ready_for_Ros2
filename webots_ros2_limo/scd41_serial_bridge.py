@@ -11,7 +11,7 @@ class SCD41SerialBridge(Node):
         super().__init__('scd41_serial_bridge')
         self.declare_parameter('port', '/dev/ttyACM0')
         self.declare_parameter('baud_rate', 115200)
-        self.declare_parameter('poll_rate', 10.0)  # SCD41은 데이터 업데이트가 느림 (약 2초 주기)
+        self.declare_parameter('poll_rate', 10.0)  # SCD41은 데이터 업데이트가 느림
 
         self.port = self.get_parameter('port').value
         self.baud_rate = self.get_parameter('baud_rate').value
