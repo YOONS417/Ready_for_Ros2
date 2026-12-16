@@ -69,16 +69,19 @@ class GasTrackerActionServer(Node):
         self.declare_parameter('scan_min_valid_range', 0.22)
         self.declare_parameter('gas_align_source_enabled', True)
         self.declare_parameter('gas_align_grid_radius', 1.5)
+        self.declare_parameter('gas_align_min_peak_dist', 0.22)
+        self.declare_parameter('gas_align_use_lidar_object', True)
 
-        self.declare_parameter('gp_length_scale', 0.55)
+        self.declare_parameter('gp_length_scale', 0.65)
         self.declare_parameter('gp_signal_std', 250.0)
         self.declare_parameter('gp_noise_std', 30.0)
-        self.declare_parameter('gp_beta_initial', 2.2)
-        self.declare_parameter('gp_beta_final', 0.4)
-        self.declare_parameter('gp_gradient_weight', 90.0)
-        self.declare_parameter('gp_step_radii', [0.25, 0.45])
+        self.declare_parameter('gp_beta_initial', 0.80)
+        self.declare_parameter('gp_beta_final', 0.10)
+        self.declare_parameter('gp_gradient_weight', 110.0)
+        self.declare_parameter('gp_step_radii', [0.28, 0.45, 0.62])
         self.declare_parameter('gp_candidate_angles_deg', 24)
-        self.declare_parameter('gp_min_sample_separation', 0.15)
+        self.declare_parameter('gp_min_sample_separation', 0.18)
+        self.declare_parameter('gp_trend_saturation_radius', 0.85)
         self.declare_parameter('gp_obstacle_clearance', 0.26)
         self.declare_parameter('gp_fallback_step', 0.25)
         self.declare_parameter('map_free_max_value', 45)
@@ -119,6 +122,8 @@ class GasTrackerActionServer(Node):
         self.gas_probe_move_clearance = float(self.get_parameter('gas_probe_move_clearance').value)
         self.scan_min_valid_range = float(self.get_parameter('scan_min_valid_range').value)
         self.gas_align_grid_radius = float(self.get_parameter('gas_align_grid_radius').value)
+        self.gas_align_min_peak_dist = float(self.get_parameter('gas_align_min_peak_dist').value)
+        self.gas_align_use_lidar_object = bool(self.get_parameter('gas_align_use_lidar_object').value)
 
         self.gp_length_scale = float(self.get_parameter('gp_length_scale').value)
         self.gp_signal_std = float(self.get_parameter('gp_signal_std').value)
@@ -129,6 +134,7 @@ class GasTrackerActionServer(Node):
         self.gp_step_radii = [float(r) for r in self.get_parameter('gp_step_radii').value]
         self.gp_candidate_angles_deg = int(self.get_parameter('gp_candidate_angles_deg').value)
         self.gp_min_sample_separation = float(self.get_parameter('gp_min_sample_separation').value)
+        self.gp_trend_saturation_radius = float(self.get_parameter('gp_trend_saturation_radius').value)
         self.gp_obstacle_clearance = float(self.get_parameter('gp_obstacle_clearance').value)
         self.gp_fallback_step = float(self.get_parameter('gp_fallback_step').value)
         self.map_free_max_value = int(self.get_parameter('map_free_max_value').value)
@@ -601,30 +607,82 @@ class GasTrackerActionServer(Node):
         eff_speed = max(self.gas_probe_max_speed * 0.65, self.gas_probe_min_speed)
         return max(self.gas_probe_move_timeout_sec, (path_distance / eff_speed) + 15.0)
 
+    def _gp_trend_batch(self, query_pts, x_mean, y_mean, slope, r_trend):
+        """포화 반경 r_trend를 적용한 감쇠 선형 추세 m(x)를 계산한다."""
+        u = query_pts - x_mean[None, :]
+        denom = np.sqrt(1.0 + np.sum(u ** 2, axis=1) / (r_trend ** 2))
+        return y_mean + (u @ slope) / denom
+
+    def _gp_trend_gradient(self, pt, x_mean, slope, r_trend):
+        """감쇠 선형 추세 m(x)의 해석적 기울기 ∇m(x)를 계산한다."""
+        u = pt - x_mean
+        r2 = r_trend ** 2
+        s = math.sqrt(1.0 + float(np.dot(u, u)) / r2)
+        return (slope / s) - (float(np.dot(slope, u)) * u) / (r2 * (s ** 3))
+
     def _fit_gaussian_process(self):
+        """국소 평균 + 감쇠 선형 추세 기반 Universal Kriging RBF GP를 적합한다.
+        - 청정 baseline 회귀로 인한 미탐색 방향 농도 급락(맴돌기)을 방지한다.
+        - 측정 분산(std_co2) 상한을 두어 누출원 인근 난류 고농도 피크가 노이즈로 무시되지 않게 한다.
+        """
         n = len(self.gas_probe_history)
         if n == 0:
             self.gp_model = None
             return None
-        baseline = float(self.gas_baseline)
+
         X = np.array([item['position'] for item in self.gas_probe_history], dtype=np.float64)
-        y = np.array([item['median_co2'] - baseline for item in self.gas_probe_history], dtype=np.float64)
+        y_abs = np.array([item['median_co2'] for item in self.gas_probe_history], dtype=np.float64)
+        x_mean = np.mean(X, axis=0)
+        y_mean = float(np.mean(y_abs))
+        dX = X - x_mean
+        r_trend = max(0.35, float(self.gp_trend_saturation_radius))
+
+        # Ridge 정규화 선형 평면 추세 적합 (n=2 공선 상태에서도 안정적으로 상승 방향 외삽)
+        slope = np.zeros(2, dtype=np.float64)
+        if n >= 2:
+            A = (dX.T @ dX) + 0.12 * np.eye(2)
+            b = dX.T @ (y_abs - y_mean)
+            slope = np.linalg.solve(A, b)
+            slope_norm = float(np.linalg.norm(slope))
+            if slope_norm > 2500.0:
+                slope = slope * (2500.0 / slope_norm)
+
+        trend_X = self._gp_trend_batch(X, x_mean, y_mean, slope, r_trend)
+        residuals = y_abs - trend_X
+
+        # 실제 측정 농도 편차에 맞춰 신호 표준편차 적응 조정
+        y_span = float(np.max(y_abs) - np.min(y_abs)) if n >= 2 else 0.0
+        sf_eff = (
+            float(self.gp_signal_std)
+            if n == 1
+            else max(120.0, 1.2 * float(np.std(residuals)), 0.35 * y_span)
+        )
+        sf2 = sf_eff ** 2
+
+        # 난류로 std_co2가 큰 누출원 최고 농도 샘플이 노이즈로 묻히지 않도록 분산 상한 적용
+        max_sample_std = 0.40 * sf_eff
         noise_vars = np.array([
-            max(self.gp_noise_std ** 2, float(item.get('std_co2', 0.0)) ** 2 + (0.5 * self.gp_noise_std) ** 2)
+            max(
+                self.gp_noise_std ** 2,
+                min(float(item.get('std_co2', 0.0)), max_sample_std) ** 2 + (0.5 * self.gp_noise_std) ** 2,
+            )
             for item in self.gas_probe_history
         ], dtype=np.float64)
+
         sq_dist = np.sum((X[:, None, :] - X[None, :, :]) ** 2, axis=-1)
-        sf2 = self.gp_signal_std ** 2
         K_noisy = sf2 * np.exp(-sq_dist / (2.0 * (self.gp_length_scale ** 2))) + np.diag(noise_vars)
         try:
             L = np.linalg.cholesky(K_noisy + 1e-6 * np.eye(n))
-            alpha = np.linalg.solve(L.T, np.linalg.solve(L, y))
+            alpha = np.linalg.solve(L.T, np.linalg.solve(L, residuals))
         except np.linalg.LinAlgError:
             L = None
-            alpha = np.linalg.pinv(K_noisy + 1e-4 * np.eye(n)) @ y
+            alpha = np.linalg.pinv(K_noisy + 1e-4 * np.eye(n)) @ residuals
+
         self.gp_model = {
-            'X': X, 'y': y, 'alpha': alpha, 'L': L, 'K_noisy': K_noisy,
-            'sf2': sf2, 'l2': self.gp_length_scale ** 2, 'baseline': baseline,
+            'X': X, 'y': residuals, 'alpha': alpha, 'L': L, 'K_noisy': K_noisy,
+            'sf': sf_eff, 'sf2': sf2, 'l2': self.gp_length_scale ** 2,
+            'x_mean': x_mean, 'y_mean': y_mean, 'slope': slope, 'r_trend': r_trend,
+            'baseline': float(self.gas_baseline),
         }
         return self.gp_model
 
@@ -632,9 +690,12 @@ class GasTrackerActionServer(Node):
         model = self.gp_model
         if model is None or len(query_pts) == 0:
             return np.zeros(len(query_pts)), np.full(len(query_pts), self.gp_signal_std)
+        trend = self._gp_trend_batch(
+            query_pts, model['x_mean'], model['y_mean'], model['slope'], model['r_trend']
+        )
         sq_dist = np.sum((query_pts[:, None, :] - model['X'][None, :, :]) ** 2, axis=-1)
         K_star = model['sf2'] * np.exp(-sq_dist / (2.0 * model['l2']))
-        mean_ppm = (K_star @ model['alpha']) + model['baseline']
+        mean_ppm = trend + (K_star @ model['alpha'])
         if model['L'] is not None:
             v = np.linalg.solve(model['L'], K_star.T)
             var = model['sf2'] - np.sum(v ** 2, axis=0)
@@ -650,29 +711,97 @@ class GasTrackerActionServer(Node):
         diff = p[None, :] - model['X']
         k_vec = model['sf2'] * np.exp(-np.sum(diff ** 2, axis=1) / (2.0 * model['l2']))
         weights = -(model['alpha'] * k_vec) / model['l2']
-        return np.sum(weights[:, None] * diff, axis=0)
+        trend_g = self._gp_trend_gradient(p, model['x_mean'], model['slope'], model['r_trend'])
+        return trend_g + np.sum(weights[:, None] * diff, axis=0)
+
+    def _scan_object_distances_at_angles(self, world_yaws):
+        """최신 /scan 기준 각 world_yaw 방향(±12도)의 최근접 물체 거리 배열(m)을 반환한다."""
+        msg = self.latest_scan_msg
+        out = np.full(len(world_yaws), np.inf, dtype=np.float64)
+        if msg is None or not msg.ranges or msg.angle_increment <= 0.0:
+            return out
+
+        ranges = np.asarray(msg.ranges, dtype=np.float64)
+        n = len(ranges)
+        valid = np.isfinite(ranges) & (ranges > self.scan_min_valid_range) & (ranges < msg.range_max)
+        if not np.any(valid):
+            return out
+
+        beam_angles = msg.angle_min + np.arange(n, dtype=np.float64) * msg.angle_increment
+        half_win = math.radians(12.0)
+        for idx, wyaw in enumerate(world_yaws):
+            rel = self._normalize_angle(float(wyaw) - self.robot_yaw)
+            if msg.angle_min >= 0.0 and rel < 0.0:
+                rel += 2.0 * math.pi
+            diff = np.abs(np.arctan2(np.sin(beam_angles - rel), np.cos(beam_angles - rel)))
+            sector = ranges[valid & (diff <= half_win)]
+            if len(sector) > 0:
+                sector_sorted = np.sort(sector)
+                out[idx] = float(sector_sorted[min(2, len(sector_sorted) - 1)])
+        return out
 
     def _compute_source_facing_yaw(self):
+        """차체 내부 오차(0.22m) 배제 + 라이다/지도 물리적 물체(누출원) 결합으로 카메라 정면 각도를 산출한다."""
         if self.gp_model is not None and len(self.gas_probe_history) >= 2:
             r = self.gas_align_grid_radius
+            min_d = max(0.15, self.gas_align_min_peak_dist)
             xs = np.linspace(self.robot_x - r, self.robot_x + r, 31)
             ys = np.linspace(self.robot_y - r, self.robot_y + r, 31)
             gx, gy = np.meshgrid(xs, ys)
             pts = np.stack([gx.ravel(), gy.ravel()], axis=-1)
-            mean_ppm, _ = self._gp_predict_batch(pts)
-            peak_idx = int(np.argmax(mean_ppm))
-            peak_xy = (float(pts[peak_idx, 0]), float(pts[peak_idx, 1]))
-            self.gp_predicted_peak = peak_xy
-            dx, dy = peak_xy[0] - self.robot_x, peak_xy[1] - self.robot_y
-            if math.hypot(dx, dy) > 0.10:
-                return math.atan2(dy, dx), f'GP 조밀 피크({peak_xy[0]:.2f}, {peak_xy[1]:.2f})'
+
+            dxs = pts[:, 0] - self.robot_x
+            dys = pts[:, 1] - self.robot_y
+            dists = np.hypot(dxs, dys)
+
+            # 1) 로봇 차체 반경(기본 0.22m) 이내의 보간 피크는 180도 반전 오작동을 유발하므로 제외
+            outer_mask = dists >= min_d
+            if np.any(outer_mask):
+                cand_pts = pts[outer_mask]
+                cand_dists = dists[outer_mask]
+                cand_yaws = np.arctan2(cand_pts[:, 1] - self.robot_y, cand_pts[:, 0] - self.robot_x)
+                mean_ppm, _ = self._gp_predict_batch(cand_pts)
+
+                scores = mean_ppm.copy()
+                obj_dists = np.full(len(cand_pts), np.inf, dtype=np.float64)
+
+                # 2) 누출원(병/밸브/덕트)은 물리적 장애물이므로 라이다 반사 거리와 일치하는 방향에 가중치 부여
+                if self.gas_align_use_lidar_object:
+                    obj_dists = self._scan_object_distances_at_angles(cand_yaws)
+                    # 라이다가 감지한 물체 표면 인근(±0.25m) 격자점에 농도 보너스 부여
+                    near_object = np.isfinite(obj_dists) & (obj_dists <= r) & (np.abs(cand_dists - obj_dists) <= 0.25)
+                    sf_bonus = float(self.gp_model.get('sf', self.gp_signal_std))
+                    scores[near_object] += 0.35 * sf_bonus
+
+                best_idx = int(np.argmax(scores))
+                peak_xy = (float(cand_pts[best_idx, 0]), float(cand_pts[best_idx, 1]))
+                target_yaw = float(cand_yaws[best_idx])
+                self.gp_predicted_peak = peak_xy
+
+                # 3) 빈 공간(뒤쪽)으로 120도 이상 급반전하려 할 때, 정면(±45도)에 실제 물체가 있으면 정면 유지
+                yaw_err = abs(self._normalize_angle(target_yaw - self.robot_yaw))
+                if self.gas_align_use_lidar_object and yaw_err > math.radians(120.0):
+                    front_obj = self._scan_object_distances_at_angles([self.robot_yaw])[0]
+                    target_obj = obj_dists[best_idx]
+                    if front_obj <= 1.25 and (not math.isfinite(target_obj) or target_obj > 1.40):
+                        return self.robot_yaw, f'정면 물체({front_obj:.2f}m) 유지 (후방 빈공간 반전 방지)'
+
+                basis_tag = (
+                    f'GP+라이다 물체({peak_xy[0]:.2f}, {peak_xy[1]:.2f})'
+                    if (self.gas_align_use_lidar_object and np.isfinite(obj_dists[best_idx]) and obj_dists[best_idx] <= r)
+                    else f'GP 조밀 피크({peak_xy[0]:.2f}, {peak_xy[1]:.2f})'
+                )
+                return target_yaw, basis_tag
+
             grad = self._gp_gradient_at((self.robot_x, self.robot_y))
             if float(np.linalg.norm(grad)) > 1e-4:
                 return math.atan2(float(grad[1]), float(grad[0])), 'GP 공간 기울기'
+
             lowest = min(self.gas_probe_history, key=lambda item: item['median_co2'])
             dx_l, dy_l = self.robot_x - lowest['position'][0], self.robot_y - lowest['position'][1]
-            if math.hypot(dx_l, dy_l) > 0.10:
+            if math.hypot(dx_l, dy_l) > min_d:
                 return math.atan2(dy_l, dx_l), '농도 상승 벡터'
+
         return self.robot_yaw, '현재 자세 유지'
 
     def _is_probe_target_blocked(self, x, y):
@@ -711,11 +840,17 @@ class GasTrackerActionServer(Node):
             return None
         n_samples = len(self.gas_probe_history)
         curr_pos = np.array([self.robot_x, self.robot_y], dtype=np.float64)
-        anchors = [curr_pos]
-        if self.gas_probe_best_position is not None:
-            best_pos = np.array(self.gas_probe_best_position, dtype=np.float64)
-            if np.linalg.norm(best_pos - curr_pos) > 0.10:
-                anchors.append(best_pos)
+        best_pos = (
+            np.array(self.gas_probe_best_position, dtype=np.float64)
+            if self.gas_probe_best_position is not None
+            else curr_pos.copy()
+        )
+
+        # 실측 최고 농도 지점(best_pos)을 주 앵커로 삼아 저농도 측정 지점 주변에서 맴도는 현상 차단
+        anchors = [best_pos]
+        curr_to_best = float(np.linalg.norm(curr_pos - best_pos))
+        if 0.10 < curr_to_best <= 0.45:
+            anchors.append(curr_pos)
 
         stage = '기본'
         safe_candidates, stats1 = self._filter_gp_candidates(
@@ -724,8 +859,9 @@ class GasTrackerActionServer(Node):
         )
         if not safe_candidates:
             stage = '완화(2차)'
+            relaxed_anchors = [best_pos, curr_pos] if curr_to_best > 0.10 else [curr_pos]
             safe_candidates, stats2 = self._filter_gp_candidates(
-                anchors, [0.20, 0.32, 0.45], min(self.gp_min_sample_separation, 0.12),
+                relaxed_anchors, [0.22, 0.35, 0.50], min(self.gp_min_sample_separation, 0.12),
                 min(self.gp_obstacle_clearance, 0.18), min(self.gas_probe_move_clearance, 0.18), use_map=True
             )
             if not safe_candidates:
@@ -744,23 +880,29 @@ class GasTrackerActionServer(Node):
         progress = min(1.0, max(0.0, (n_samples - 2) / max(1, max_moves - 2)))
         beta = self.gp_beta_initial * (1.0 - progress) + self.gp_beta_final * progress
 
-        grad_curr = self._gp_gradient_at(curr_pos)
-        grad_norm = float(np.linalg.norm(grad_curr))
-        grad_unit = (grad_curr / grad_norm) if grad_norm > 1e-6 else np.zeros(2)
-        step_vecs = cand_arr - curr_pos[None, :]
-        step_units = step_vecs / np.maximum(np.linalg.norm(step_vecs, axis=1)[:, None], 1e-6)
+        # 최고 농도 지점(best_pos) 기준의 실제 상승 기울기 정렬
+        grad_best = self._gp_gradient_at(best_pos)
+        grad_norm = float(np.linalg.norm(grad_best))
+        grad_unit = (grad_best / grad_norm) if grad_norm > 1e-6 else np.zeros(2)
+        step_vecs = cand_arr - best_pos[None, :]
+        step_dists = np.linalg.norm(step_vecs, axis=1)
+        step_units = step_vecs / np.maximum(step_dists[:, None], 1e-6)
         grad_align = step_units @ grad_unit
 
+        # 기존 측정점들이 일직선에 가까울 때(SVD 2번째 특이값 < 0.12m)만 2D 기울기 확보용 직교 가중 부여
         ortho_bonus = np.zeros(len(cand_arr), dtype=np.float64)
-        if n_samples == 2:
-            p1 = np.asarray(self.gas_probe_history[0]['position'], dtype=np.float64)
-            p2 = np.asarray(self.gas_probe_history[1]['position'], dtype=np.float64)
-            line_len = float(np.linalg.norm(p2 - p1))
-            if line_len > 1e-4:
-                line_unit = (p2 - p1) / line_len
-                ortho_bonus = 0.35 * self.gp_signal_std * (1.0 - np.abs(step_units @ line_unit))
+        X_hist = self.gp_model['X']
+        if len(X_hist) >= 2:
+            X_centered = X_hist - np.mean(X_hist, axis=0)
+            _, svals, vh = np.linalg.svd(X_centered, full_matrices=False)
+            if len(svals) < 2 or float(svals[1]) < 0.12:
+                axis_unit = vh[0]
+                sf_eff = float(self.gp_model.get('sf', self.gp_signal_std))
+                ortho_bonus = 0.45 * sf_eff * (1.0 - np.abs(step_units @ axis_unit))
 
-        scores = mean_ppm + (beta * std_ppm) + (self.gp_gradient_weight * grad_align) + ortho_bonus
+        # best_pos 기준 과도한 이탈(0.65m 초과)을 억제하는 소프트 신뢰 영역 페널티
+        trust_penalty = 80.0 * np.maximum(0.0, step_dists - 0.65)
+        scores = mean_ppm + (beta * std_ppm) + (self.gp_gradient_weight * grad_align) + ortho_bonus - trust_penalty
         best_idx = int(np.argmax(scores))
         peak_idx = int(np.argmax(mean_ppm))
         self.gp_predicted_peak = (float(cand_arr[peak_idx, 0]), float(cand_arr[peak_idx, 1]))
@@ -768,7 +910,8 @@ class GasTrackerActionServer(Node):
         chosen = (float(cand_arr[best_idx, 0]), float(cand_arr[best_idx, 1]))
         self.get_logger().warning(
             f'[GP #{n_samples + 1} | {stage}({len(safe_candidates)}개)] beta={beta:.2f}, '
-            f'목표=({chosen[0]:.2f}, {chosen[1]:.2f}), 예측={mean_ppm[best_idx]:.0f}±{std_ppm[best_idx]:.0f} ppm'
+            f'목표=({chosen[0]:.2f}, {chosen[1]:.2f}), 예측={mean_ppm[best_idx]:.0f}±{std_ppm[best_idx]:.0f} ppm, '
+            f'slope=({self.gp_model["slope"][0]:+.0f},{self.gp_model["slope"][1]:+.0f})'
         )
         return chosen
 
