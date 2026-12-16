@@ -2,7 +2,7 @@
 """
 누출 의심 지점 주변을 멈췄다 움직이며 자동 녹화 (LIMO). 끝나면 shrink_bag.py 로 줄임.
   python3 auto_scan_node.py [--ros-args -p pattern:=arc -p start:=explorer -p explorer_cmd_topic:=/cmd_vel_explorer]
-pattern: panorama(제자리 15도씩 한 바퀴) / arc(앞 물체 주위 ±30도) / fan(제자리에서 방향을 틀어 앞으로 갔다 복귀, 5방향)
+pattern: fan(기본. 제자리 → 앞으로 갔다 복귀를 5방향 반복) / panorama(제자리 15도씩 한 바퀴) / arc(앞 물체 주위 ±30도)
 start:   now / service(/start_scan) / explorer(auto_explorer 가 가스 탐색을 끝내면)
 상태:    /scan_status (recording → moving k/n → shrinking → done:<경로> | error:<이유>)
 """
@@ -38,7 +38,7 @@ def wrap(a):
 
 
 def make_pattern(name, r=0.9):
-    """('turn', 도) 제자리 회전 / ('goto', x, y, 도) — 모두 시작 자세 기준이라 오차가 쌓이지 않음."""
+    """('turn', 도) 제자리 회전 / ('goto', x, y, 도) 앞으로 이동 / ('back', x, y, 도) 후진 이동 — 모두 시작 자세 기준이라 오차가 쌓이지 않음."""
     if name == 'panorama':            # 화각 66도라 15도씩 돌면 3/4씩 겹침
         return [('turn', 15 * k) for k in range(1, 24)]
     if name == 'arc':                 # 물체 = 시작 위치 앞 r, 원 위에서 물체를 바라봄
@@ -50,7 +50,7 @@ def make_pattern(name, r=0.9):
             hr = math.radians(h)
             px, py = d * math.cos(hr), d * math.sin(hr)
             b = math.degrees(math.atan2(-py, r - px))      # 그 지점에서 물체(앞 r)를 보는 방향
-            steps += [('goto', px, py, b - 20), ('turn', b), ('turn', b + 20), ('goto', 0, 0, 0)]
+            steps += [('goto', px, py, b - 20), ('turn', b), ('turn', b + 20), ('back', 0, 0, 0)]
         return steps
     raise ValueError(f'모르는 패턴: {name} (panorama / arc / fan)')
 
@@ -62,7 +62,7 @@ class Step:
         self.step, self.t0, self.phase, self.result = step, now, 0, ''
         ox, oy, oyaw = origin
         self.goal_yaw = wrap(oyaw + math.radians(step[-1]))
-        if step[0] == 'goto':
+        if step[0] in ('goto', 'back'):
             _, gx, gy, _ = step
             self.gx = ox + gx * math.cos(oyaw) - gy * math.sin(oyaw)
             self.gy = oy + gx * math.sin(oyaw) + gy * math.cos(oyaw)
@@ -76,6 +76,23 @@ class Step:
         if now - self.t0 > STEP_TIMEOUT:
             self.result = 'timeout'
             return 0.0, 0.0, True
+        if self.step[0] == 'back' and self.phase < 2:      # 뒤를 목표로 맞추기 → 후진 → (아래) 방향 맞추기
+            dist = math.hypot(self.gx - x, self.gy - y)
+            rear = wrap(math.atan2(self.gy - y, self.gx - x) + math.pi)    # 이 방향을 보면 뒤가 목표를 향함
+            if dist <= POS_TOL:
+                self.phase = 2
+            elif self.phase == 0:
+                w, ok = self.turn_to(yaw, rear)
+                if not ok:
+                    return 0.0, w, False
+                self.phase = 1
+                return 0.0, 0.0, False
+            else:
+                e = wrap(rear - yaw)
+                if abs(e) > math.radians(25):
+                    self.phase = 0
+                    return 0.0, 0.0, False
+                return -min(LIN, max(0.03, 1.2 * dist)), 1.5 * e, False      # 라이다가 앞만 봐서 뒤 장애물은 못 봄
         if self.step[0] == 'goto' and self.phase < 2:      # 돌기 → 직진 → (아래) 방향 맞추기
             dist = math.hypot(self.gx - x, self.gy - y)
             head = math.atan2(self.gy - y, self.gx - x)
