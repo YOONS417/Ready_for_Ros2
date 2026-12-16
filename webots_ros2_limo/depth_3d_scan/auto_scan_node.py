@@ -2,7 +2,7 @@
 """
 누출 의심 지점 주변을 멈췄다 움직이며 자동 녹화 (LIMO). 끝나면 shrink_bag.py 로 줄임.
   python3 auto_scan_node.py [--ros-args -p pattern:=arc -p start:=explorer -p explorer_cmd_topic:=/cmd_vel_explorer]
-pattern: panorama(제자리 30도씩 한 바퀴) / arc(앞 물체 주위 ±30도)
+pattern: panorama(제자리 15도씩 한 바퀴) / arc(앞 물체 주위 ±30도)
 start:   now / service(/start_scan) / explorer(auto_explorer 가 가스 탐색을 끝내면)
 상태:    /scan_status (recording → moving k/n → shrinking → done:<경로> | error:<이유>)
 """
@@ -39,8 +39,8 @@ def wrap(a):
 
 def make_pattern(name, r=0.9):
     """('turn', 도) 제자리 회전 / ('goto', x, y, 도) — 모두 시작 자세 기준이라 오차가 쌓이지 않음."""
-    if name == 'panorama':            # 화각 66도라 30도씩 돌면 반씩 겹침
-        return [('turn', 30 * k) for k in range(1, 12)]
+    if name == 'panorama':            # 화각 66도라 15도씩 돌면 3/4씩 겹침
+        return [('turn', 15 * k) for k in range(1, 24)]
     if name == 'arc':                 # 물체 = 시작 위치 앞 r, 원 위에서 물체를 바라봄
         return [('goto', r - r * math.cos(math.radians(a)), -r * math.sin(math.radians(a)), a)
                 for a in (-15, -30, 15, 30)]
@@ -98,7 +98,7 @@ class AutoScan(Node):
         self.pattern, self.start_mode = p('pattern', 'panorama'), p('start', 'now')
         self.dwell, self.target_dist = p('dwell', 2.0), p('target_dist', 0.9)
         self.record, self.bag_name = p('record', True), p('bag_name', '')
-        self.shrink, self.frames = p('shrink', True), p('frames', 40)
+        self.shrink, self.frames = p('shrink', True), p('frames', 480)
         self.scan_min_valid_range = float(p('scan_min_valid_range', 0.22))  # LIMO 차체·전방 배선 반사 무시 하한 (m)
         explorer_cmd = p('explorer_cmd_topic', '')   # explorer 를 -r /cmd_vel:=<이 토픽> 으로 실행했을 때
 
