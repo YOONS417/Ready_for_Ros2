@@ -1,0 +1,15 @@
+# Goal
+string mode                 # "auto" (Phase1->Phase2) | "frontier" | "patrol"
+---
+# Result
+bool success
+string final_phase
+uint32 patrol_cycle
+string message
+---
+# Feedback
+string current_phase
+uint32 patrol_cycle
+float32 target_x
+float32 target_y
+uint32 path_waypoints

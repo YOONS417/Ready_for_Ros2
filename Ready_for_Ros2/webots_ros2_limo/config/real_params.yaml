@@ -1,0 +1,73 @@
+scd30_serial_bridge:
+  ros__parameters:
+    port: "/dev/ttyACM0"
+    baud_rate: 115200
+    poll_rate: 10.0
+    co2_topic: "/gas/scd30/co2"
+    log_readings: true
+
+scd30_characterization_logger:
+  ros__parameters:
+    co2_topic: "/gas/scd30/co2"
+    odom_topic: "/odom"
+    threshold_topic: "/gas/scd30/thresholds"
+    output_csv: "~/scd30_characterization.csv"
+    baseline_duration_sec: 30.0
+    min_baseline_samples: 10
+    confirm_samples: 2
+    min_trigger_delta: 150.0
+    release_delta: 50.0
+
+navigation_action_server:
+  ros__parameters:
+    map_frame: "map"
+    robot_base_frame: "base_link"
+    scan_min_valid_range: 0.22
+    map_free_max_value: 45
+    phase1_max_speed: 0.30
+    phase2_max_speed: 0.24
+    explore_min_speed: 0.11
+    explore_max_angular: 0.90
+    inflate_cells: 5
+    penalty_cells: 8
+    front_avoid_dist: 0.30
+    side_avoid_dist: 0.28
+    side_avoid_front_gate: 0.45
+    patrol_dwell_sec: 0.0
+
+gas_tracker_action_server:
+  ros__parameters:
+    map_frame: "map"
+    robot_base_frame: "base_link"
+    gas_co2_topic: "/gas/scd30/co2"
+    gas_threshold_topic: "/gas/scd30/thresholds"
+    gas_probe_settle_sec: 4.0
+    gas_probe_sample_count: 4
+    gas_total_measurements: 8
+    gas_sensor_lag_sec: 4.0
+    gas_align_source_enabled: true
+    scan_min_valid_range: 0.22
+    map_free_max_value: 45
+
+mission_bt_node:
+  ros__parameters:
+    map_frame: "map"
+    robot_base_frame: "base_link"
+    gas_co2_topic: "/gas/scd30/co2"
+    gas_threshold_topic: "/gas/scd30/thresholds"
+    gas_confirm_samples: 2
+    gas_total_measurements: 8
+    gas_sensor_lag_sec: 4.0
+    gas_probe_settle_sec: 4.0
+    gas_probe_sample_count: 4
+    gas_align_source_enabled: true
+    gas_cooldown_sec: 60.0
+    gas_cooldown_radius: 1.5
+    gas_retreat_sec: 0.0
+    stop_after_gas_found: false
+    gauge_inspect_interval_sec: 300.0
+    gauge_inspect_timeout_sec: 12.0
+    gauge_max_zones: 3
+    gauge_min_separation_m: 1.0
+    allow_nav2_fallback_explore: false
+    map_free_max_value: 45

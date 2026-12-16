@@ -1,0 +1,20 @@
+# Goal
+uint8 total_measurements    # 기본 8
+float32 sensor_lag_sec      # 기본 4.0 + CONFIRMING 소요 시간 자동 합산
+float32 settle_sec          # 기본 4.0
+uint8 sample_count          # 기본 4
+bool align_camera_to_source # 기본 true
+---
+# Result
+bool success
+string stop_reason
+geometry_msgs/PoseStamped source_pose
+float32 peak_co2_ppm
+uint8 completed_measurements
+---
+# Feedback
+string current_fsm_state
+uint8 current_measurement_idx
+float32 current_co2_ppm
+float32 best_co2_ppm
+geometry_msgs/Point next_target

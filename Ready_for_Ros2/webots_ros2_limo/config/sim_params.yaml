@@ -1,0 +1,46 @@
+navigation_action_server:
+  ros__parameters:
+    map_frame: "map"
+    robot_base_frame: "base_link"
+    scan_min_valid_range: 0.22
+    map_free_max_value: 45
+    phase1_max_speed: 0.30
+    phase2_max_speed: 0.24
+    explore_min_speed: 0.11
+    explore_max_angular: 0.90
+    inflate_cells: 5
+    penalty_cells: 8
+
+gas_tracker_action_server:
+  ros__parameters:
+    map_frame: "map"
+    robot_base_frame: "base_link"
+    gas_co2_topic: "/gas/scd30/co2"
+    gas_threshold_topic: "/gas/scd30/thresholds"
+    gas_probe_settle_sec: 4.0
+    gas_probe_sample_count: 4
+    gas_total_measurements: 8
+    gas_sensor_lag_sec: 4.0
+    gas_align_source_enabled: true
+    scan_min_valid_range: 0.22
+    map_free_max_value: 45
+
+mission_bt_node:
+  ros__parameters:
+    map_frame: "map"
+    robot_base_frame: "base_link"
+    gas_co2_topic: "/gas/scd30/co2"
+    gas_threshold_topic: "/gas/scd30/thresholds"
+    gas_confirm_samples: 2
+    gas_total_measurements: 8
+    gas_sensor_lag_sec: 4.0
+    gas_probe_settle_sec: 4.0
+    gas_probe_sample_count: 4
+    gas_align_source_enabled: true
+    gas_cooldown_sec: 60.0
+    gas_cooldown_radius: 1.5
+    stop_after_gas_found: false
+    gauge_inspect_interval_sec: 300.0
+    gauge_inspect_timeout_sec: 12.0
+    allow_nav2_fallback_explore: false
+    map_free_max_value: 45
