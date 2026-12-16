@@ -76,12 +76,13 @@ element face M     : list uchar uint vertex_indices                             
 ## 스캔 결과 자동으로 3D 보기 (노트북)
 
 로봇에서 3D 스캔이 끝나면(/scan_status 가 done:<경로>) 노트북이 bag 을 가져와
-재구성하고 OpenGL 뷰어를 자동으로 띄웁니다.
+재구성하고 Open3D 창으로 3D 를 자동으로 띄웁니다.
 
-    pip install PyOpenGL glfw open3d==0.19.0
+    pip install open3d==0.19.0 "numpy<2"
     ssh-copy-id wego@<로봇IP>          # 비밀번호 없이 복사하려면 한 번만
     source /opt/ros/humble/setup.bash
     python3 scan_to_opengl_bridge.py --remote wego@<로봇IP>
 
 이미 받은 bag 으로 바로 시험: `python3 scan_to_opengl_bridge.py --bag ./scan_..._small`
-뷰어만 열기: `python3 opengl_ply_viewer.py scene.ply [--watch]`
+뷰어만 열기: `python3 open3d_ply_viewer.py scene.ply [--watch]`
+예전 PyOpenGL 뷰어로 열기: 브리지에 `--opengl` 추가 (`pip install PyOpenGL glfw` 필요)

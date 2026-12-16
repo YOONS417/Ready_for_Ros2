@@ -10,6 +10,8 @@
   2) 이미 복사해 둔 bag으로 재구성 + OpenGL 바로 테스트:
      python3 scan_to_opengl_bridge.py --bag ./scan_20261215_180000_small
 
+  기본 뷰어는 Open3D 창(open3d_ply_viewer.py)입니다. 예전 PyOpenGL 뷰어는 --opengl 을 붙이면 됩니다.
+
   3) C++ OpenGL 뷰어 바이너리를 대신 띄우고 싶을 때:
      python3 scan_to_opengl_bridge.py --remote wego@192.144.0.198 --viewer-cmd ./opengl_ply_viewer
 """
@@ -104,12 +106,14 @@ class ScanToOpenGLPipeline:
         if self.viewer_cmd:
             cmd = shlex.split(self.viewer_cmd) + [self.out_ply]
         else:
-            viewer_py = os.path.abspath(self.args.viewer_script)
+            script = self.args.viewer_script or os.path.join(
+                HERE, 'opengl_ply_viewer.py' if self.args.opengl else 'open3d_ply_viewer.py')
+            viewer_py = os.path.abspath(script)
             if not os.path.isfile(viewer_py):
-                raise RuntimeError(f'opengl_ply_viewer.py 를 찾을 수 없습니다: {viewer_py}')
+                raise RuntimeError(f'뷰어 스크립트를 찾을 수 없습니다: {viewer_py}')
             cmd = [self.args.viewer_python, viewer_py, self.out_ply, '--watch']
 
-        print(f'[Bridge] OpenGL 뷰어 실행: {" ".join(cmd)}', flush=True)
+        print(f'[Bridge] 3D 뷰어 실행: {" ".join(cmd)}', flush=True)
         self.viewer_proc = subprocess.Popen(cmd)
 
     def handle_bag(self, bag_path: str):
@@ -170,10 +174,11 @@ def main():
     ap.add_argument('--out', default='scene.ply', help='출력 OpenGL PLY 파일 경로')
     ap.add_argument('--work-dir', default='./scanned_bags', help='scp로 가져온 bag 저장 폴더')
     ap.add_argument('--reconstruct-script', default=os.path.join(HERE, 'reconstruct_from_bag.py'))
-    ap.add_argument('--viewer-script', default=os.path.join(HERE, 'opengl_ply_viewer.py'))
+    ap.add_argument('--viewer-script', default='', help='뷰어 스크립트 직접 지정 (기본: open3d_ply_viewer.py)')
+    ap.add_argument('--opengl', action='store_true', help='Open3D 대신 PyOpenGL 뷰어(opengl_ply_viewer.py)로 열기')
     ap.add_argument('--viewer-cmd', default='', help='사용자 정의 OpenGL 실행 파일 명령 (예: ./opengl_ply_viewer)')
     ap.add_argument('--reconstruct-python', default=sys.executable, help='Open3D 0.19.0 이 설치된 Python 경로')
-    ap.add_argument('--viewer-python', default=sys.executable, help='PyOpenGL/glfw 가 설치된 Python 경로')
+    ap.add_argument('--viewer-python', default=sys.executable, help='뷰어를 실행할 Python 경로 (기본 뷰어는 open3d 필요)')
     ap.add_argument('--voxel', type=float, default=0.01)
     ap.add_argument('--depth-trunc', type=float, default=1.5)
     ap.add_argument('--max-triangles', type=int, default=50000)
