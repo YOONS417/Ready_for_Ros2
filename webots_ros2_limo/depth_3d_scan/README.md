@@ -71,3 +71,17 @@ element face M     : list uchar uint vertex_indices                             
 - 카메라가 본 면만 복원, 해상도 약 1 cm, 검은색·금속·유리는 구멍, 0.3 m 이내는 안 보임
 - `auto_scan_node.py` 는 실물 미시험 — 처음엔 지켜보며 실행
 - explorer 종료는 로그 문구로 감지하므로, 문구가 바뀌면 `EXPLORER_DONE` 도 맞춰야 함
+
+
+## 스캔 결과 자동으로 3D 보기 (노트북)
+
+로봇에서 3D 스캔이 끝나면(/scan_status 가 done:<경로>) 노트북이 bag 을 가져와
+재구성하고 OpenGL 뷰어를 자동으로 띄웁니다.
+
+    pip install PyOpenGL glfw open3d==0.19.0
+    ssh-copy-id wego@<로봇IP>          # 비밀번호 없이 복사하려면 한 번만
+    source /opt/ros/humble/setup.bash
+    python3 scan_to_opengl_bridge.py --remote wego@<로봇IP>
+
+이미 받은 bag 으로 바로 시험: `python3 scan_to_opengl_bridge.py --bag ./scan_..._small`
+뷰어만 열기: `python3 opengl_ply_viewer.py scene.ply [--watch]`
