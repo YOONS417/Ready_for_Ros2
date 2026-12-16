@@ -103,7 +103,7 @@ class AutoScan(Node):
     def __init__(self):
         super().__init__('auto_scan')
         p = lambda n, d: self.declare_parameter(n, d).value   # noqa: E731
-        self.pattern, self.start_mode = p('pattern', 'panorama'), p('start', 'now')
+        self.pattern, self.start_mode = p('pattern', 'fan'), p('start', 'now')
         self.dwell, self.target_dist = p('dwell', 2.0), p('target_dist', 0.9)
         self.record, self.bag_name = p('record', True), p('bag_name', '')
         self.shrink, self.frames = p('shrink', True), p('frames', 200)
