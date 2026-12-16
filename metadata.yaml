@@ -1,0 +1,144 @@
+rosbag2_bagfile_information:
+  compression_format: zstd
+  compression_mode: file
+  custom_data: null
+  duration:
+    nanoseconds: 58421006154
+  files:
+  - duration:
+      nanoseconds: 58421006154
+    message_count: 11474
+    path: scan_20261215_195434_small.db3.zstd
+    starting_time:
+      nanoseconds_since_epoch: 1797332078391622709
+  message_count: 11474
+  relative_file_paths:
+  - scan_20261215_195434_small.db3.zstd
+  ros_distro: rosbags
+  starting_time:
+    nanoseconds_since_epoch: 1797332078391622709
+  storage_identifier: sqlite3
+  topics_with_message_count:
+  - message_count: 37
+    topic_metadata:
+      name: /camera/color/image_raw
+      offered_qos_profiles: "- avoid_ros_namespace_conventions: false\n  deadline:
+        {nsec: 854775807, sec: 9223372036}\n  depth: 0\n  durability: 2\n  history:
+        3\n  lifespan: {nsec: 854775807, sec: 9223372036}\n  liveliness: 1\n  liveliness_lease_duration:
+        {nsec: 854775807, sec: 9223372036}\n  reliability: 1\n- avoid_ros_namespace_conventions:
+        false\n  deadline: {nsec: 854775807, sec: 9223372036}\n  depth: 0\n  durability:
+        2\n  history: 3\n  lifespan: {nsec: 854775807, sec: 9223372036}\n  liveliness:
+        1\n  liveliness_lease_duration: {nsec: 854775807, sec: 9223372036}\n  reliability:
+        1"
+      serialization_format: cdr
+      type: sensor_msgs/msg/Image
+      type_description_hash: 
+        RIHS01_d31d41a9a4c4bc8eae9be757b0beed306564f7526c88ea6a4588fb9582527d47
+  - message_count: 40
+    topic_metadata:
+      name: /camera/depth/image_raw
+      offered_qos_profiles: "- avoid_ros_namespace_conventions: false\n  deadline:
+        {nsec: 854775807, sec: 9223372036}\n  depth: 0\n  durability: 2\n  history:
+        3\n  lifespan: {nsec: 854775807, sec: 9223372036}\n  liveliness: 1\n  liveliness_lease_duration:
+        {nsec: 854775807, sec: 9223372036}\n  reliability: 1\n- avoid_ros_namespace_conventions:
+        false\n  deadline: {nsec: 854775807, sec: 9223372036}\n  depth: 0\n  durability:
+        2\n  history: 3\n  lifespan: {nsec: 854775807, sec: 9223372036}\n  liveliness:
+        1\n  liveliness_lease_duration: {nsec: 854775807, sec: 9223372036}\n  reliability:
+        1"
+      serialization_format: cdr
+      type: sensor_msgs/msg/Image
+      type_description_hash: 
+        RIHS01_d31d41a9a4c4bc8eae9be757b0beed306564f7526c88ea6a4588fb9582527d47
+  - message_count: 1538
+    topic_metadata:
+      name: /camera/color/camera_info
+      offered_qos_profiles: "- avoid_ros_namespace_conventions: false\n  deadline:
+        {nsec: 854775807, sec: 9223372036}\n  depth: 0\n  durability: 2\n  history:
+        3\n  lifespan: {nsec: 854775807, sec: 9223372036}\n  liveliness: 1\n  liveliness_lease_duration:
+        {nsec: 854775807, sec: 9223372036}\n  reliability: 1\n- avoid_ros_namespace_conventions:
+        false\n  deadline: {nsec: 854775807, sec: 9223372036}\n  depth: 0\n  durability:
+        2\n  history: 3\n  lifespan: {nsec: 854775807, sec: 9223372036}\n  liveliness:
+        1\n  liveliness_lease_duration: {nsec: 854775807, sec: 9223372036}\n  reliability:
+        1"
+      serialization_format: cdr
+      type: sensor_msgs/msg/CameraInfo
+      type_description_hash: 
+        RIHS01_b3dfd68ff46c9d56c80fd3bd4ed22c7a4ddce8c8348f2f59c299e73118e7e275
+  - message_count: 5637
+    topic_metadata:
+      name: /tf
+      offered_qos_profiles: "- avoid_ros_namespace_conventions: false\n  deadline:
+        {nsec: 854775807, sec: 9223372036}\n  depth: 0\n  durability: 2\n  history:
+        3\n  lifespan: {nsec: 854775807, sec: 9223372036}\n  liveliness: 1\n  liveliness_lease_duration:
+        {nsec: 854775807, sec: 9223372036}\n  reliability: 1\n- avoid_ros_namespace_conventions:
+        false\n  deadline: {nsec: 854775807, sec: 9223372036}\n  depth: 0\n  durability:
+        2\n  history: 3\n  lifespan: {nsec: 854775807, sec: 9223372036}\n  liveliness:
+        1\n  liveliness_lease_duration: {nsec: 854775807, sec: 9223372036}\n  reliability:
+        1\n- avoid_ros_namespace_conventions: false\n  deadline: {nsec: 854775807,
+        sec: 9223372036}\n  depth: 0\n  durability: 2\n  history: 3\n  lifespan: {nsec:
+        854775807, sec: 9223372036}\n  liveliness: 1\n  liveliness_lease_duration:
+        {nsec: 854775807, sec: 9223372036}\n  reliability: 1\n- avoid_ros_namespace_conventions:
+        false\n  deadline: {nsec: 854775807, sec: 9223372036}\n  depth: 0\n  durability:
+        2\n  history: 3\n  lifespan: {nsec: 854775807, sec: 9223372036}\n  liveliness:
+        1\n  liveliness_lease_duration: {nsec: 854775807, sec: 9223372036}\n  reliability:
+        1\n- avoid_ros_namespace_conventions: false\n  deadline: {nsec: 854775807,
+        sec: 9223372036}\n  depth: 0\n  durability: 2\n  history: 3\n  lifespan: {nsec:
+        854775807, sec: 9223372036}\n  liveliness: 1\n  liveliness_lease_duration:
+        {nsec: 854775807, sec: 9223372036}\n  reliability: 1\n- avoid_ros_namespace_conventions:
+        false\n  deadline: {nsec: 854775807, sec: 9223372036}\n  depth: 0\n  durability:
+        2\n  history: 3\n  lifespan: {nsec: 854775807, sec: 9223372036}\n  liveliness:
+        1\n  liveliness_lease_duration: {nsec: 854775807, sec: 9223372036}\n  reliability:
+        1"
+      serialization_format: cdr
+      type: tf2_msgs/msg/TFMessage
+      type_description_hash: 
+        RIHS01_e369d0f05a23ae52508854b66f6aa0437f3449d652e8cbf22d5abe85d020f087
+  - message_count: 2722
+    topic_metadata:
+      name: /odom
+      offered_qos_profiles: "- avoid_ros_namespace_conventions: false\n  deadline:
+        {nsec: 854775807, sec: 9223372036}\n  depth: 0\n  durability: 2\n  history:
+        3\n  lifespan: {nsec: 854775807, sec: 9223372036}\n  liveliness: 1\n  liveliness_lease_duration:
+        {nsec: 854775807, sec: 9223372036}\n  reliability: 1"
+      serialization_format: cdr
+      type: nav_msgs/msg/Odometry
+      type_description_hash: 
+        RIHS01_3cc97dc7fb7502f8714462c526d369e35b603cfc34d946e3f2eda2766dfec6e0
+  - message_count: 4
+    topic_metadata:
+      name: /tf_static
+      offered_qos_profiles: "- avoid_ros_namespace_conventions: false\n  deadline:
+        {nsec: 854775807, sec: 9223372036}\n  depth: 0\n  durability: 1\n  history:
+        3\n  lifespan: {nsec: 854775807, sec: 9223372036}\n  liveliness: 1\n  liveliness_lease_duration:
+        {nsec: 854775807, sec: 9223372036}\n  reliability: 1"
+      serialization_format: cdr
+      type: tf2_msgs/msg/TFMessage
+      type_description_hash: 
+        RIHS01_e369d0f05a23ae52508854b66f6aa0437f3449d652e8cbf22d5abe85d020f087
+  - message_count: 1468
+    topic_metadata:
+      name: /camera/depth/camera_info
+      offered_qos_profiles: "- avoid_ros_namespace_conventions: false\n  deadline:
+        {nsec: 854775807, sec: 9223372036}\n  depth: 0\n  durability: 2\n  history:
+        3\n  lifespan: {nsec: 854775807, sec: 9223372036}\n  liveliness: 1\n  liveliness_lease_duration:
+        {nsec: 854775807, sec: 9223372036}\n  reliability: 1\n- avoid_ros_namespace_conventions:
+        false\n  deadline: {nsec: 854775807, sec: 9223372036}\n  depth: 0\n  durability:
+        2\n  history: 3\n  lifespan: {nsec: 854775807, sec: 9223372036}\n  liveliness:
+        1\n  liveliness_lease_duration: {nsec: 854775807, sec: 9223372036}\n  reliability:
+        1"
+      serialization_format: cdr
+      type: sensor_msgs/msg/CameraInfo
+      type_description_hash: 
+        RIHS01_b3dfd68ff46c9d56c80fd3bd4ed22c7a4ddce8c8348f2f59c299e73118e7e275
+  - message_count: 28
+    topic_metadata:
+      name: /gas/scd30/co2
+      offered_qos_profiles: "- avoid_ros_namespace_conventions: false\n  deadline:
+        {nsec: 854775807, sec: 9223372036}\n  depth: 0\n  durability: 2\n  history:
+        3\n  lifespan: {nsec: 854775807, sec: 9223372036}\n  liveliness: 1\n  liveliness_lease_duration:
+        {nsec: 854775807, sec: 9223372036}\n  reliability: 1"
+      serialization_format: cdr
+      type: std_msgs/msg/UInt16
+      type_description_hash: 
+        RIHS01_08a406e4b022bc22e907f985d6a9e9dd1d4fbecae573549cf49350113e7757b1
+  version: 8
